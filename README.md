@@ -16,7 +16,7 @@ affirmation par affirmation contre les articles qu'elle cite.
 ## Chiffres clés
 
 Tous mesurés sur ce dépôt, sans arrondi flatteur. Le français et l'arabe sont toujours
-rapportés séparément (D-22) : les corpus n'ont pas la même taille.
+rapportés séparément : les corpus n'ont pas la même taille.
 
 | Mesure | Français | Arabe |
 |---|---|---|
@@ -44,7 +44,7 @@ ya, chiffres) ; la racinisation légère, retenue, ajoute +0,9 pt de MRR non ét
 proches du texte) ; le français est difficile (questions de citoyens en langage
 courant, articles juridiques). Le système le sait : il répond à 75 % des questions
 arabes avec 2 % d'erreur, et à seulement 15 % des questions françaises, avec encore
-22 % d'erreur. La limite française vient de la recherche, pas du seuil (D-58).
+22 % d'erreur. La limite française vient de la recherche, pas du seuil.
 
 ## Comment ça marche
 
@@ -104,27 +104,24 @@ la racinisation légère fait mieux.
 
 ## Décisions et compromis
 
-Les principales ; les 60 décisions datées, avec leurs coûts, sont dans
-[docs/decisions.md](docs/decisions.md).
-
 - **RRF plutôt qu'une somme pondérée.** Les scores BM25 et cosinus ne sont pas sur la
-  même échelle ; les rangs, si. Coût : on perd l'intensité des scores (D-41).
+  même échelle ; les rangs, si. Coût : on perd l'intensité des scores.
 - **Non répondables dans le jeu (87, écrites ou validées à la main).** Sans elles,
   l'abstention ne se mesure pas : un système qui répond toujours aurait un score
   parfait. Coût : annotation longue, métriques de recherche à `nan` sur ces
-  questions (D-07, D-13).
+  questions.
 - **Un article = un passage.** En droit, l'unité de citation est l'article ; seuls
-  les articles trop longs pour le modèle sont découpés (D-29).
+  les articles trop longs pour le modèle sont découpés.
 - **Seuil calibré, par langue, avec un plafond de non répondables.** Un seuil unique
   cachait 26 % d'erreur en français ; un seuil par langue seul répondait aux 13 non
-  répondables arabes du test. Le plafond corrige les deux (D-52, D-58).
+  répondables arabes du test. Le plafond corrige les deux.
 - **Reranking adopté sur 10 documents.** Gain établi en arabe, faible en français,
-  pour 2,6 s de plus par question sur CPU (D-44).
+  pour 2,6 s de plus par question sur CPU.
 - **Abstention décidée avant le LLM.** Une question sous le seuil ne consomme aucun
-  appel, ce qui compte avec 20 appels gratuits par jour (D-54).
+  appel, ce qui compte avec 20 appels gratuits par jour.
 - **Vérificateur local, testé contre ses pièges.** Le NLI seul laisse passer
   « quinze jours » pour « quinze jours ouvrables » (0,98) ; un garde-fou explicite sur
-  la nature des délais le corrige (D-59, D-60).
+  la nature des délais le corrige.
 
 ## Limites
 
@@ -136,7 +133,7 @@ Les principales ; les 60 décisions datées, avec leurs coûts, sont dans
 - **Français faible.** Environ 22 % d'erreur même au seuil retenu, sur 78 réponses
   seulement (incertitude d'environ ±9 points).
 - **Annotation par une seule personne.** Questions écrites par l'auteur sans regarder
-  les sorties du système ; pas d'accord inter-annotateurs humain (D-08).
+  les sorties du système ; pas d'accord inter-annotateurs humain.
 - **Le vérificateur est un modèle.** Il a son propre taux d'erreur, mesuré contre
   l'annotation humaine (*en cours*), et une affirmation qui combine deux passages
   éloignés d'un article peut être jugée non soutenue à tort.
@@ -199,7 +196,7 @@ src/
   web/           interface (HTML/CSS/JS, sans build)
   eval/          harnais d'évaluation et runs MLflow
 eval/            jeu annoté, guide d'annotation, annotations humaines
-docs/            décisions, journal, plan, figures
+docs/figures/    figures du README
 ```
 
 ## Technologies
@@ -218,9 +215,12 @@ GitHub Actions.
 Les textes ne sont pas republiés dans ce dépôt : le script d'ingestion les télécharge
 à une révision figée et enregistre leurs empreintes SHA-256 dans `corpus/manifest.json`.
 
+## Licence
+
+Code sous licence [MIT](LICENSE). Les données gardent leur propre licence (ci-dessus) :
+la licence MIT ne s'applique pas aux textes de BSARD (CC BY-NC-SA 4.0, usage non
+commercial) ni d'EgyLaw-Squad.
+
 ## Documentation
 
-- [docs/decisions.md](docs/decisions.md) : décisions et compromis, datés
-- [docs/journal.md](docs/journal.md) : journal de construction, jour par jour
 - [eval/guide.md](eval/guide.md) : guide d'annotation
-- [docs/plan-initial.md](docs/plan-initial.md) : plan de départ

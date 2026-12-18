@@ -1,7 +1,7 @@
 # Guide d'annotation du jeu d'évaluation
 
 Version 1 — 2026-11-07. Toute modification du guide est datée ici et dans
-`docs/journal.md` : une règle qui change peut changer les mesures.
+le journal du projet : une règle qui change peut changer les mesures.
 
 ## 1. À quoi sert ce jeu
 

@@ -30,3 +30,8 @@ mlartifacts/
 .ipynb_checkpoints/
 .vscode/
 .idea/
+
+# Documents de travail, gardés en local uniquement
+docs/decisions.md
+docs/journal.md
+docs/plan-initial.md
