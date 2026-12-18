@@ -308,3 +308,7 @@ Seules les colonnes AR sont à lire pour cette expérience.
 - Refonte visuelle demandée : illustration retirée, colonne centrée épurée, nouveau
   logo, exemples en grille 2 x 2 ; vérifiée en français, arabe et modes démonstration.
 - Image de fond choisie par l'utilisateur (`src/web/fond.jpg`, convertie de PNG 1,5 Mo en JPEG 90 Ko), voile léger et cartes d'exemples opaques pour la lisibilité.
+- Décision D-58 : risque cible du français relâché à 15 % (arabe inchangé à 10 %).
+  Seuil fr 0,891 → 0,728 ; sur test, le français répond à 15 % des questions (61 bonnes
+  réponses au lieu de 14) pour 21,8 % de risque réel ; 1/43 non répondable répondue
+  au total. Décideur régénéré, run MLflow « calibration-multi ».

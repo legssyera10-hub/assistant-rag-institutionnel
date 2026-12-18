@@ -421,7 +421,7 @@ L'isotone a la meilleure ECE, mais « multi » classe nettement mieux les questi
 0,751, AR 0,906. L'ECE du plan excluait les probabilités nulles (`p > lo`) ;
 corrigé et testé.
 
-**D-51 — Risque cible 10 %, provisoire.** Le seuil se choisit d'après le coût d'une
+**D-51 — Risque cible 10 %, provisoire** *(français révisé à 15 % par D-58)*. Le seuil se choisit d'après le coût d'une
 erreur ; c'est une décision de l'utilisateur. 10 % est une valeur par défaut, en
 attendant le signal du LLM et la décision sur le français (voir D-52).
 
@@ -523,3 +523,25 @@ la demande de l'utilisateur ; l'information sur les données reste dans « À pr
 Révision visuelle : l'illustration (balance et livres) est retirée, la page passe en
 une colonne centrée de style épuré (surfaces discrètes à bordure fine, zone de saisie
 avec bouton intégré, exemples en grille 2 x 2, logo neutre).
+
+**D-58 — Risque cible par langue : 15 % en français, 10 % en arabe (2026-12-18).**
+À 10 %, le français ne répondait qu'à 3,6 % des questions de test (14 bonnes réponses
+sur 232 possibles) et ne tenait pas la cible : 26 % d'erreur réelle. La calibration
+française est faible (AUROC 0,75) parce que la recherche en français l'est ; aucun
+seuil ne descend sous ~22 % de risque réel. Mesures sur test (521 questions fr) :
+
+| Cible fr | Seuil | Couverture | Bonnes réponses | Risque réel | Hors corpus répondues |
+|---|---|---|---|---|---|
+| 10 % | 0,891 | 3,6 % | 14 / 232 | 26,3 % | 0 / 30 |
+| **15 %** | **0,728** | **15,0 %** | **61 / 232** | **21,8 %** | **1 / 30** |
+| 20 % | 0,683 | 19,8 % | 78 / 232 | 24,3 % | 2 / 30 |
+| 25 % | 0,622 | 25,7 % | 98 / 232 | 26,9 % | 2 / 30 |
+
+15 % donne 4 fois plus de bonnes réponses que 10 % avec le risque réel le plus bas
+du tableau. « Erreur » signifie ici « article de référence absent des 5 sources » :
+le LLM peut encore répondre « information absente » (second filet), donc le risque vu
+par l'utilisateur devrait être plus bas. Choisi par l'utilisateur sur cette base.
+Réserves : 78 réponses seulement (incertitude d'environ ±9 points) ; ne jamais
+annoncer « 10 % d'erreur » pour le français ; choix à remesurer quand le signal du
+LLM sera ajouté à la calibration (après D-48). L'arabe ne change pas (seuil 0,879,
+75 % de couverture, 2 % de risque). Le plafond de non répondables (D-52) reste actif.

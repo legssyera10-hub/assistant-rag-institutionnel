@@ -177,7 +177,7 @@ const DEMO = {
     reponse:
       "Non. La garantie locative constituée sur un compte bloqué ne peut excéder un montant équivalent à deux mois de loyer [bsard:648].",
     confiance: 0.958,
-    seuil: 0.891,
+    seuil: 0.728,
     sources: [
       { doc_id: "bsard:648", titre: "Art. 248, Code Bruxellois du Logement (exemple)", extrait: "Extrait fictif pour la démonstration.", citee: true },
       { doc_id: "bsard:649", titre: "Art. 249, Code Bruxellois du Logement (exemple)", extrait: "Extrait fictif pour la démonstration.", citee: false },

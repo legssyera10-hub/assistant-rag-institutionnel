@@ -40,7 +40,9 @@ log = logging.getLogger(__name__)
 
 SORTIE = Path("data/abstention")
 RISQUES_CIBLES = (0.05, 0.10, 0.20)
-RISQUE_RETENU = 0.10  # D-51
+# Risque cible par langue (D-51, révisé D-58) : le français est relâché à 15 % car
+# à 10 % il ne répond qu'à 4 % des questions sans tenir 10 % en réalité.
+RISQUE_RETENU = {"fr": 0.15, "ar": 0.10}
 STRATEGIE = "par_langue+non_rep"  # D-52
 TAUX_NON_REP = 0.10  # part maximale de non répondables recevant une réponse
 CRITERE = "brier"  # choix du calibrateur, fixé avant de voir les résultats (D-50)
@@ -121,8 +123,11 @@ LANGUES = ("fr", "ar")
 STRATEGIES = ("global", "par_langue", "par_langue+non_rep")
 
 
-def seuils_appris(dev, p_dev, risque: float, strategie: str) -> dict[str, float]:
-    """Seuils par langue, appris sur dev (D-52).
+def seuils_appris(
+    dev, p_dev, risque: float | dict[str, float], strategie: str
+) -> dict[str, float]:
+    """Seuils par langue, appris sur dev (D-52). `risque` : un taux commun ou un
+    taux par langue (stratégies par langue seulement).
 
     - « global » (le plan) : un seul seuil tenant le risque cible en moyenne. Une
       langue facile peut masquer une langue difficile.
@@ -133,12 +138,15 @@ def seuils_appris(dev, p_dev, risque: float, strategie: str) -> dict[str, float]
       la langue reçoivent une réponse. On garde le plus exigeant des deux seuils.
     """
     if strategie == "global":
+        if isinstance(risque, dict):
+            raise ValueError("stratégie globale : un seul risque cible")
         s = cal.seuil_pour_risque(p_dev, dev.y, risque)
         return {lg: s for lg in LANGUES}
     seuils = {}
     for lg in LANGUES:
         m = (dev.langue == lg).to_numpy()
-        s = cal.seuil_pour_risque(p_dev[m], dev.y[m], risque)
+        r = risque[lg] if isinstance(risque, dict) else risque
+        s = cal.seuil_pour_risque(p_dev[m], dev.y[m], r)
         if strategie == "par_langue+non_rep":
             non_rep = m & ~dev.repondable.to_numpy()
             s = max(s, cal.seuil_pour_non_repondables(p_dev[non_rep], TAUX_NON_REP))
@@ -247,9 +255,8 @@ def figures(test, p_brut, p_cal, nom_cal, dossier: Path) -> list[Path]:
     ]:
         c, r, _ = cal.risque_couverture(p_cal[masque], test.y.to_numpy()[masque])
         ax.plot(c, r, label=f"{groupe} (AURC {r.mean():.3f})")
-    ax.axhline(
-        RISQUE_RETENU, ls=":", c="grey", lw=1, label=f"risque {RISQUE_RETENU:.0%}"
-    )
+    for lg, r in RISQUE_RETENU.items():
+        ax.axhline(r, ls=":", c="grey", lw=1, label=f"risque cible {lg} {r:.0%}")
     ax.set(
         xlabel="Couverture (part des questions auxquelles on répond)",
         ylabel="Risque (erreurs parmi les réponses)",
@@ -338,7 +345,7 @@ def main() -> None:
     s = seuils_retenus  # journalisé tel quel
     g = grille(test, repond)
     print(
-        f"\nGrille des quatre cas (test, risque cible {RISQUE_RETENU:.0%}, "
+        f"\nGrille des quatre cas (test, risque cible {RISQUE_RETENU}, "
         f"seuils {STRATEGIE} {seuils_retenus}) :"
     )
     print(g.to_string())
@@ -375,7 +382,7 @@ def main() -> None:
                 "cible": f"repondable et reference dans les {K_SOURCES} sources",
                 "calibrateur": retenu,
                 "critere_choix": CRITERE,
-                "risque_retenu": RISQUE_RETENU,
+                "risque_retenu": json.dumps(RISQUE_RETENU),
                 "strategie": STRATEGIE,
                 "seuils": json.dumps(s),
                 "n_dev": len(dev),
