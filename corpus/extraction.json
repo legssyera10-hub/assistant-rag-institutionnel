@@ -1,0 +1,30 @@
+{
+  "codes_bsard": [
+    "Code Civil",
+    "Code Judiciaire",
+    "Code Bruxellois du Logement",
+    "Code Pénal",
+    "Code d'Instruction Criminelle",
+    "Code Wallon de l'Habitation Durable",
+    "Code de la Nationalité Belge"
+  ],
+  "statistiques": {
+    "bsard": {
+      "documents": 6250,
+      "doublons_fusionnes": 76,
+      "hors_corpus_candidat": 53,
+      "repondable": 948,
+      "mixtes_ecartees": 31
+    },
+    "egylaw": {
+      "documents": 125,
+      "repondable": 634,
+      "reponse_introuvable_ecartee": 64,
+      "doublons_ecartes": 189
+    }
+  },
+  "sha256": {
+    "documents.jsonl": "deb133150ff9b267bdc30b3e9062156fba8e7e1a96366ea751e22a4668703487",
+    "questions_source.jsonl": "983e5f91246d5dfdffb55bee1428e0e0d4b9aeda7f7e93f48a9ed5c4901aca2d"
+  }
+}

@@ -1,0 +1,32 @@
+# Secrets
+.env
+credentials*.json
+*.pem
+
+# Python
+*.pyc
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Corpus : documents institutionnels consultables mais non republiés ici.
+# Le dépôt contient le code, le manifeste, le rapport d'extraction (hashes et
+# comptages, sans texte) et le jeu d'évaluation.
+corpus/*
+!corpus/manifest.json
+!corpus/extraction.json
+
+# Données dérivées et sorties (cache d'embeddings et d'appels LLM, runs locaux)
+data/
+logs/
+*.log
+mlruns/
+mlartifacts/
+
+# Éditeurs
+.ipynb_checkpoints/
+.vscode/
+.idea/

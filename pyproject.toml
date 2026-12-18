@@ -1,0 +1,23 @@
+[project]
+name = "rag-institutionnel"
+version = "0.1.0"
+description = "Assistant RAG sur corpus institutionnel bilingue FR/AR, avec abstention calibrée"
+requires-python = ">=3.12,<3.13"
+
+[tool.black]
+line-length = 88
+target-version = ["py312"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "integration: tests qui exigent les services docker (PostgreSQL)",
+    "modele: tests qui chargent le vrai tokenizer d'e5 (téléchargé au premier lancement)",
+]

@@ -1,0 +1,53 @@
+# Services du projet : PostgreSQL + pgvector (passages, vecteurs, suivi des requêtes)
+# et MLflow (expériences d'évaluation). Pas de stockage objet : les documents restent
+# sur disque (corpus/, hors dépôt), les vecteurs en base.
+# Ports liés à 127.0.0.1 uniquement : rien n'est exposé sur le réseau local.
+
+name: rag
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16  # PostgreSQL 16 avec l'extension vector
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5433}:5432"]
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      # Exécuté au premier démarrage seulement (volume vide) : extension + base mlflow
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: docker/mlflow.Dockerfile
+    image: rag-mlflow:3.17.1
+    environment:
+      # Jobs serveur (évaluation GenAI, scoring en ligne) inutilisés : mesuré sur
+      # jobmarket-ma, 7 processus et ~1,35 Go de RAM de plus quand ils tournent.
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000 --workers 1
+      --backend-store-uri postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/mlflow
+      --serve-artifacts --artifacts-destination /mlartifacts
+    ports: ["127.0.0.1:5001:5000"]
+    volumes: ["mlflow_artifacts:/mlartifacts"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  pg_data:
+  mlflow_artifacts:

@@ -1,0 +1,72 @@
+{
+  "hash_corpus": "bf5c7c0a240ec2ad8436b71abad72577005310172375c49a234d536890ab495a",
+  "genere_le": "2026-11-04T12:15:37+00:00",
+  "fichiers": [
+    {
+      "chemin": "bsard/articles.csv",
+      "source": "bsard",
+      "repo_id": "maastrichtlawtech/bsard",
+      "revision": "f3ca6a396a47c4a3afd26b766b5abc0a56bb4205",
+      "licence": "cc-by-nc-sa-4.0",
+      "langue": "fr",
+      "url": "https://huggingface.co/datasets/maastrichtlawtech/bsard",
+      "octets": 30103920,
+      "sha256": "8bbc68453638f446ad35647d61ba271a8fbea481ae5b3de761c84f71ba30deb6"
+    },
+    {
+      "chemin": "bsard/questions_train.csv",
+      "source": "bsard",
+      "repo_id": "maastrichtlawtech/bsard",
+      "revision": "f3ca6a396a47c4a3afd26b766b5abc0a56bb4205",
+      "licence": "cc-by-nc-sa-4.0",
+      "langue": "fr",
+      "url": "https://huggingface.co/datasets/maastrichtlawtech/bsard",
+      "octets": 188472,
+      "sha256": "ddb76885f9be9d277e08a26498e8f218727bf282ef89bdba706159467cc2ddd3"
+    },
+    {
+      "chemin": "bsard/questions_test.csv",
+      "source": "bsard",
+      "repo_id": "maastrichtlawtech/bsard",
+      "revision": "f3ca6a396a47c4a3afd26b766b5abc0a56bb4205",
+      "licence": "cc-by-nc-sa-4.0",
+      "langue": "fr",
+      "url": "https://huggingface.co/datasets/maastrichtlawtech/bsard",
+      "octets": 46142,
+      "sha256": "2607fff3deab14a2b915366b49674cb9fde35fabdbc9d41be0aa193dfaef37c8"
+    },
+    {
+      "chemin": "bsard/LICENSE.txt",
+      "source": "bsard",
+      "repo_id": "maastrichtlawtech/bsard",
+      "revision": "f3ca6a396a47c4a3afd26b766b5abc0a56bb4205",
+      "licence": "cc-by-nc-sa-4.0",
+      "langue": "fr",
+      "url": "https://huggingface.co/datasets/maastrichtlawtech/bsard",
+      "octets": 20849,
+      "sha256": "1349a4b6148492b44f629e64eed676612e234fe9a839e4f3b277c1482c8849f1"
+    },
+    {
+      "chemin": "egylaw/data/train-00000-of-00001.parquet",
+      "source": "egylaw",
+      "repo_id": "BoodyAhmedHamdy/EgyLaw-Squad",
+      "revision": "6bdb4411b4208850eaebad746499b12b1e0e5723",
+      "licence": "mit",
+      "langue": "ar",
+      "url": "https://huggingface.co/datasets/BoodyAhmedHamdy/EgyLaw-Squad",
+      "octets": 201386,
+      "sha256": "440041aaa5097d8dce7b97062bde3c2112a2fe35b0ba5ddb466c763d562e343e"
+    },
+    {
+      "chemin": "egylaw/data/validation-00000-of-00001.parquet",
+      "source": "egylaw",
+      "repo_id": "BoodyAhmedHamdy/EgyLaw-Squad",
+      "revision": "6bdb4411b4208850eaebad746499b12b1e0e5723",
+      "licence": "mit",
+      "langue": "ar",
+      "url": "https://huggingface.co/datasets/BoodyAhmedHamdy/EgyLaw-Squad",
+      "octets": 106261,
+      "sha256": "9e65c4e8bcc21968cacb6ac3ab7fc45970df8050ebb1e3bcfc929f88e5e77078"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# Dépendances d'exécution — versions figées pour des runs reproductibles. Python 3.12.
+# La liste grandit jour après jour : une dépendance n'entre que quand le code l'utilise.
+python-dotenv==1.0.1
+psycopg[binary]==3.2.3
+# Corpus (jour 2) : téléchargement à révision figée depuis Hugging Face, lecture CSV/Parquet
+huggingface_hub==0.26.2
+pandas==2.2.3
+pyarrow==17.0.0
+# Index (jour 3). torch en version CPU : installer d'abord avec
+#   pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+# (sinon pip prend sous Linux la version CUDA, ~2 Go de plus pour rien)
+torch==2.5.1
+sentence-transformers==3.3.1
+transformers==4.46.3
+tokenizers==0.20.3
+numpy==2.5.4
+pgvector==0.3.6
+# Évaluation (jour 4) : client MLflow léger (le serveur a sa propre image)
+mlflow-skinny==3.17.1
+# Recherche lexicale (jour 5) : BM25 en mémoire (D-09), racinisation arabe ISRI
+rank_bm25==0.2.2
+nltk==3.9.1
+google-genai==3.0.0

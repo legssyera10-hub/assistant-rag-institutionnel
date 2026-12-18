@@ -1,0 +1,5 @@
+# Fins de ligne LF dans le dépôt : les scripts shell et SQL tournent dans des conteneurs Linux
+* text=auto eol=lf
+*.pdf binary
+*.docx binary
+*.png binary
