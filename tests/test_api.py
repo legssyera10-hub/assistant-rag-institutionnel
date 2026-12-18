@@ -132,6 +132,39 @@ def test_quota_atteint_abstention_technique():
     assert len(r.meilleurs_passages) == 5
 
 
+class JugeFixe:
+    def __init__(self, soutenue=True, erreur=None):
+        self.soutenue, self.erreur = soutenue, erreur
+
+    def juger(self, cas):
+        from src.verification.nli import Jugement
+
+        if self.erreur:
+            raise self.erreur
+        return [Jugement(self.soutenue, 0.9, 0.0, p) for p, _ in cas]
+
+
+def test_faithfulness_renvoyee_et_journalisee():
+    a = FauxAssistant(
+        "L'âge est de dix-huit ans [bsard:1]. Le mariage est civil [bsard:2]."
+    )
+    traces = []
+    s = Service(
+        FausseRecherche(3.0), a, DECIDEUR, journal=traces.append, juge=JugeFixe(False)
+    )
+    r = s.demander("Quel est l'âge du mariage ?")
+    assert r.statut == "repondu" and r.faithfulness == 0.0
+    assert traces[0]["faithfulness"] == 0.0
+
+
+def test_panne_du_verificateur_ne_bloque_pas_la_reponse():
+    a = FauxAssistant("L'âge est de dix-huit ans [bsard:1].")
+    juge = JugeFixe(erreur=RuntimeError("modèle absent"))
+    s = Service(FausseRecherche(3.0), a, DECIDEUR, juge=juge)
+    r = s.demander("Quel est l'âge du mariage ?")
+    assert r.statut == "repondu" and r.faithfulness is None
+
+
 def test_seuil_infini_toujours_abstention():
     d = Decideur([0] * 4, [1] * 4, [1, 0, 0, 0], 0.0, {"fr": float("inf")}, {})
     s = Service(FausseRecherche(50.0), FauxAssistant("x [bsard:1]"), d)

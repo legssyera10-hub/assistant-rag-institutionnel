@@ -31,6 +31,8 @@ const TEXTES = {
     trouves: "Ce que le système a trouvé",
     citee: "citée",
     texteComplet: "Afficher le texte complet",
+    verification: (p) => `Vérification automatique : ${p} des affirmations sont soutenues par les articles cités.`,
+    verificationPartielle: "Une partie de la réponse n'est pas confirmée par le vérificateur : lisez les sources avant de vous y fier.",
     masquer: "Masquer le texte complet",
     temps: (t, r, l) => `Temps : ${t} s (recherche ${r} s, modèle de langage ${l} s)`,
     chargement: "Analyse en cours…",
@@ -106,6 +108,8 @@ const TEXTES = {
     trouves: "ما وجده النظام",
     citee: "مُستشهد بها",
     texteComplet: "عرض النص كاملًا",
+    verification: (p) => `تحقق آلي: ${p} من المعلومات تدعمها المواد المذكورة.`,
+    verificationPartielle: "جزء من الإجابة لم يؤكده المدقق الآلي: اقرأ المصادر قبل الاعتماد عليها.",
     masquer: "إخفاء النص الكامل",
     temps: (t, r, l) => `المدة: ${t} ث (البحث ${r} ث، نموذج اللغة ${l} ث)`,
     chargement: "جارٍ التحليل…",
@@ -182,7 +186,7 @@ const DEMO = {
       { doc_id: "bsard:648", titre: "Art. 248, Code Bruxellois du Logement (exemple)", extrait: "Extrait fictif pour la démonstration.", citee: true },
       { doc_id: "bsard:649", titre: "Art. 249, Code Bruxellois du Logement (exemple)", extrait: "Extrait fictif pour la démonstration.", citee: false },
     ],
-    faithfulness: null,
+    faithfulness: 1,
     latence_ms: { recherche: 3900, llm: 24000, total: 27900 },
   },
   abstention: {
@@ -383,6 +387,17 @@ function jauge(r) {
   );
 }
 
+function verification(f) {
+  if (f === null || f === undefined) return "";
+  const complete = f >= 1;
+  return el(
+    "div",
+    { class: `verification ${complete ? "ok" : "abst"}` },
+    el("p", {}, t().verification(pourcent(f))),
+    complete ? "" : el("p", { class: "confiance-note" }, t().verificationPartielle),
+  );
+}
+
 function listeSources(sources, titre, dirTexte, demo) {
   const bloc = el("div", {}, el("h3", { class: "sources-titre" }, titre));
   sources.forEach((s, i) => {
@@ -422,6 +437,7 @@ function afficher(r, demo) {
     carte.append(
       el("span", { class: "statut ok" }, t().reponse),
       el("div", { dir: dirTexte }, texteAvecCitations(r.reponse, r.sources)),
+      verification(r.faithfulness),
       jauge(r),
       listeSources(r.sources, t().sources, dirTexte, demo),
     );

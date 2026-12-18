@@ -31,7 +31,10 @@ décideur d'abstention produit par `python -m src.eval.abstention` (jour 7).
 - Documentation de l'API : http://localhost:8000/docs
 
 L'API répond par une réponse sourcée (`statut: repondu`) ou par une abstention
-motivée qui montre les meilleurs passages trouvés. Chaque requête est enregistrée
+motivée qui montre les meilleurs passages trouvés. Chaque réponse est
+vérifiée par un modèle NLI local : `faithfulness` est la part de ses affirmations
+soutenues par les articles qu'elle cite (`python -m src.eval.attribution` pour
+l'évaluation). Chaque requête est enregistrée
 dans la table `ops.requetes` (latences, confiance, tokens).
 
 ## Documentation

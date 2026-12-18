@@ -207,6 +207,14 @@ h1 {
 }
 .cite:hover { background: rgba(139, 123, 255, 0.3); }
 
+.verification {
+  margin: 16px 0 0; padding: 10px 14px; border-radius: 10px; font-size: 0.86rem;
+  border-inline-start: 3px solid currentColor;
+}
+.verification p { margin: 0; color: var(--texte-2); }
+.verification p + p { margin-top: 4px; }
+.verification.ok { color: var(--vert); background: var(--vert-fond); }
+.verification.abst { color: var(--ambre); background: var(--ambre-fond); }
 .confiance { margin: 22px 0 4px; padding-top: 18px; border-top: 1px solid var(--bord); }
 .confiance-ligne { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .confiance-valeur { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }

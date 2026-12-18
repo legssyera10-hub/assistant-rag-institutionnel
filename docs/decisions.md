@@ -545,3 +545,39 @@ Réserves : 78 réponses seulement (incertitude d'environ ±9 points) ; ne jamai
 annoncer « 10 % d'erreur » pour le français ; choix à remesurer quand le signal du
 LLM sera ajouté à la calibration (après D-48). L'arabe ne change pas (seuil 0,879,
 75 % de couverture, 2 % de risque). Le plafond de non répondables (D-52) reste actif.
+
+**D-59 — Vérification d'attribution : découpage par règles, juge NLI local.** Le plan
+proposait de faire découper les réponses en affirmations par le LLM. Écarté : le quota
+gratuit (20 appels par jour) est pris par l'évaluation D-48, et les réponses de Gemini
+sont déjà découpées (une phrase ou une puce par idée, chacune suivie de ses
+citations). Découpage par règles (`src/verification/affirmations.py`) : une ligne puis
+une phrase = une affirmation, avec ses propres citations ; une phrase sans citation
+(introduction) hérite de toutes celles de la réponse. Juge : NLI local
+`mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` (558 Mo, révision figée), option du
+plan préférée au juge LLM (pas de quota, déterministe, en cache). Une affirmation qui
+cite une source non fournie au LLM est non soutenue d'office. Faithfulness = part des
+affirmations soutenues. Dans l'API, elle est calculée pour chaque réponse et renvoyée
+dans `faithfulness`, journalisée dans `ops.requetes`, affichée dans l'interface ; elle
+ne bloque pas la réponse (une panne du vérificateur donne `null`).
+
+**D-60 — Réglages du vérificateur, et ce qu'ils corrigent.**
+- *Garde-fou sur la nature des délais.* Cas témoin du plan : le NLI juge « quinze
+  jours » impliqué par « quinze jours ouvrables » à 0,98, plus haut que la phrase
+  identique (0,91) : aucun seuil ne peut le rattraper. En droit, un délai ouvrable,
+  franc ou calendaire ne se calcule pas pareil ; une affirmation qui perd ce
+  qualificatif est donc non soutenue. Règle étroite (jours, mois, ans + ouvrables,
+  ouvrés, francs, calendaires ; « أيام عمل »), testée aussi hors du cas du plan.
+- *Fenêtres de 128 tokens.* Les modèles NLI sont entraînés sur des prémisses d'une ou
+  deux phrases. Avec des fenêtres de 512 tokens, une phrase d'introduction fidèle
+  (« financé conjointement » pour « à frais communs ») tombait à 0,01. Les textes
+  arabes peu ponctués sont coupés en demi-fenêtres pour que les fenêtres se
+  chevauchent de moitié (sans cela, une règle et son exception voisines étaient
+  séparées). Choix fait sur un principe, pas sur un réglage fin des réponses
+  évaluées ; à confirmer par l'accord avec l'annotation humaine, qui dira si les
+  fenêtres courtes laissent passer de faux soutiens (condition coupée).
+- *Pré-filtre : 4 fenêtres par affirmation*, celles qui partagent le plus de mots
+  avec elle. Mêmes verdicts et mêmes probabilités sur les réponses disponibles,
+  2,2 s par réponse au lieu de 7,4 s.
+
+Cas témoins : 18/18 (14 du plan ou évidents, en français et en arabe, et 4 sur la
+nature des délais). Sans le garde-fou : 17/18.

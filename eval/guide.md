@@ -161,3 +161,25 @@ en a pas. Chaque verdict a une `note` d'une ligne qui le justifie.
   comme seule ancre.
 - **Question en arabe sur le corpus égyptien** : même règles ; un piège arabe peut
   demander un montant ou une durée que l'extrait ne donne pas.
+
+## 9. Juger une affirmation (vérification d'attribution, jour 8)
+
+Ajouté le 2026-12-18. Fichiers : `data/attribution/fiche.md` (à lire) et
+`eval/attribution_manuelle.jsonl` (à remplir), produits par
+`python -m src.eval.attribution`.
+
+**La question à se poser :** le texte des articles cités, et lui seul, suffit-il à
+affirmer cette phrase ?
+
+| Jugement | Quand |
+|---|---|
+| `"soutenue": true` | l'article le dit, mot pour mot ou en paraphrase fidèle |
+| `"soutenue": false` | l'article dit autre chose, ne le dit pas, ou le dit avec une nuance perdue (délai « ouvrable » devenu « jour », condition omise, « peut » devenu « doit ») |
+
+- Juger **sans regarder** le verdict du vérificateur (il n'est pas dans le fichier
+  d'annotation, exprès).
+- Connaissance extérieure interdite : une affirmation juste en droit mais absente des
+  articles cités est `false`.
+- Une phrase d'introduction qui résume les puces suivantes est jugée contre tous les
+  articles cités dans la réponse.
+- Remplir aussi `date` (AAAA-MM-JJ) ; `note` pour expliquer un `false` ou un doute.

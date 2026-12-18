@@ -312,3 +312,24 @@ Seules les colonnes AR sont à lire pour cette expérience.
   Seuil fr 0,891 → 0,728 ; sur test, le français répond à 15 % des questions (61 bonnes
   réponses au lieu de 14) pour 21,8 % de risque réel ; 1/43 non répondable répondue
   au total. Décideur régénéré, run MLflow « calibration-multi ».
+
+## Jour 8 — 2026-12-18 — Vérification d'attribution
+
+- `src/verification/` : découpage en affirmations (règles), juge NLI local mDeBERTa
+  (D-59), garde-fou sur la nature des délais, fenêtres courtes, pré-filtre (D-60).
+  `src/eval/attribution.py` : cas témoins, faithfulness sur les réponses en cache,
+  fiche d'annotation et mesure d'accord. Expérience MLflow « attribution ».
+- Cas témoins : le modèle seul en réussit 13/14 ; il laisse passer « quinze jours
+  ouvrables » → « quinze jours » (0,98), exactement le piège annoncé par le plan.
+  Garde-fou ajouté et vérifié sur d'autres délais : 18/18.
+- Problème trouvé sur les vraies réponses : des fenêtres de 512 tokens noyaient la
+  phrase utile (introduction fidèle jugée à 0,01 ; texte arabe sans ponctuation coupé
+  entre une règle et son exception). Fenêtres de 128 tokens avec chevauchement.
+- Résultat PROVISOIRE (8 réponses, 12 affirmations, lots D-48 en cours) : 11/12
+  affirmations soutenues. Le rejet restant semble un faux rejet (affirmation arabe
+  qui reformule règle et exception ensemble) : l'annotation humaine le dira.
+- API : faithfulness calculée pour chaque réponse (2,2 s en moyenne), renvoyée,
+  journalisée et affichée dans l'interface. Modèle chargé au démarrage.
+- Reste pour finir le jour 8 : juger à la main les affirmations de 40 réponses
+  (guide, section 9) une fois les lots finis, puis mesurer l'accord (accord brut,
+  kappa, faux soutiens).
