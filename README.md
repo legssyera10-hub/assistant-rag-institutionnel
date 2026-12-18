@@ -48,18 +48,7 @@ arabes avec 2 % d'erreur, et à seulement 15 % des questions françaises, avec e
 
 ## Comment ça marche
 
-```mermaid
-flowchart LR
-    Q[Question FR / AR] --> R[Recherche hybride<br/>BM25 + e5, fusion RRF]
-    R --> X[Reranking<br/>cross-encodeur, 10 premiers]
-    X --> C{Confiance calibrée<br/>≥ seuil de la langue ?}
-    C -- non --> A[Abstention motivée<br/>+ passages trouvés<br/>aucun appel au LLM]
-    C -- oui --> G[Gemini lit les 5 articles<br/>et cite leurs identifiants]
-    G --> K{Citations valides ?<br/>INFORMATION_ABSENTE ?}
-    K -- non --> A
-    K -- oui --> V[Vérification NLI<br/>affirmation par affirmation]
-    V --> S[Réponse sourcée<br/>+ faithfulness]
-```
+![Architecture du projet](docs/figures/architecture.png)
 
 1. **Recherche.** BM25 (avec racinisation légère de l'arabe) et recherche dense
    (`multilingual-e5-small`, pgvector) sont fusionnées par RRF, puis un cross-encodeur
