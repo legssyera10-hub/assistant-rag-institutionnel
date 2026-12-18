@@ -10,12 +10,19 @@ sources (décroissant / extrémités). Mesures :
 
 La fidélité de chaque affirmation à sa source (NLI, juge) relève du jour 8.
 
-Usage : python -m src.eval.generation [--split dev] [--n-par-langue 20]
+Quota gratuit de Gemini : 20 appels par jour. L'évaluation s'étale donc sur
+plusieurs jours (D-48) : chaque lancement fait les appels manquants jusqu'au quota,
+les réponses obtenues restent en cache, et les résultats ne sont enregistrés dans
+MLflow qu'une fois tout fait.
+
+Usage : python -m src.eval.generation            # lot du jour
+        python -m src.eval.generation --etat     # avancement, sans aucun appel
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import random
@@ -28,7 +35,7 @@ import pandas as pd
 
 from src.eval.comparer import diff_appariee
 from src.eval.jeu import QuestionEval, charger_jeu
-from src.generation.llm import ClientLLM
+from src.generation.llm import ClientLLM, PasEnCache, QuotaEpuise
 from src.generation.prompt import ORDRES
 from src.generation.repondre import K_SOURCES, Assistant, charger_sources
 from src.retrieval.pipeline import Recherche
@@ -153,6 +160,33 @@ def journaliser(params: dict, df, agregats, ordres) -> None:
             mlflow.log_artifacts(d)
 
 
+def planifier(
+    questions: list[QuestionEval], ordres: list[str], ordre_defaut: str
+) -> list[tuple[QuestionEval, list[str]]]:
+    """Appels à faire, dans l'ordre où les faire (D-48).
+
+    - Répondables : tous les ordres (la comparaison des ordres porte sur elles).
+    - Non répondables : l'ordre par défaut seulement (on y mesure l'abstention).
+    - Tourniquet entre quatre groupes (répondables FR / AR, non répondables FR / AR),
+      questions mélangées par une empreinte fixe de leur identifiant : si le quota
+      coupe l'évaluation, ce qui est déjà fait reste équilibré entre les groupes.
+    """
+    groupes: dict[tuple[bool, str], list[QuestionEval]] = {}
+    for q in sorted(
+        questions, key=lambda q: hashlib.sha256(q.qid.encode()).hexdigest()
+    ):
+        groupes.setdefault((q.repondable, q.langue), []).append(q)
+    ordre_groupes = [(True, "fr"), (True, "ar"), (False, "fr"), (False, "ar")]
+    files = [groupes.get(g, []) for g in ordre_groupes]
+    plan = []
+    for i in range(max((len(f) for f in files), default=0)):
+        for f in files:
+            if i < len(f):
+                q = f[i]
+                plan.append((q, list(ordres) if q.repondable else [ordre_defaut]))
+    return plan
+
+
 def main() -> None:
     import sys
 
@@ -162,39 +196,81 @@ def main() -> None:
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
     parser.add_argument("--n-par-langue", type=int, default=20)
     parser.add_argument("--ordres", default="decroissant,extremites")
+    parser.add_argument("--ordre-defaut", default="extremites")
+    parser.add_argument(
+        "--etat", action="store_true", help="avancement, sans aucun appel à l'API"
+    )
     parser.add_argument("--sans-mlflow", action="store_true")
     args = parser.parse_args()
     ordres = args.ordres.split(",")
 
     settings = get_settings()
-    questions = echantillon(args.split, args.n_par_langue)
-    log.info("%s questions, ordres %s", len(questions), ordres)
+    plan = planifier(
+        echantillon(args.split, args.n_par_langue), ordres, args.ordre_defaut
+    )
+    n_appels = sum(len(o) for _, o in plan)
+    log.info("%s questions, %s appels prévus", len(plan), n_appels)
     recherche = Recherche(cache_dir=settings.cache_dir)
-    llm = ClientLLM(cache_dir=settings.cache_dir)
+    llm = ClientLLM(cache_dir=settings.cache_dir, hors_ligne=args.etat)
     sources = charger_sources()
     assistants = {
-        o: Assistant(recherche, llm, ordre=o, sources=sources) for o in ordres
+        o: Assistant(recherche, llm, ordre=o, sources=sources)
+        for o in set(ordres) | {args.ordre_defaut}
     }
 
     lignes, reponses = [], []
-    for i, q in enumerate(questions, 1):
+    nouveaux = manquants = 0
+    quota_atteint = None
+    for q, ordres_q in plan:
         resultats = recherche.classer(q.question, q.langue)
-        for o in ordres:
-            r = assistants[o].repondre(q.question, q.langue, resultats=resultats)
-            lignes.append(ligne(q, o, r))
-            reponses.append(
-                {"qid": q.qid, "ordre": o, **asdict(r) | {"resultats": None}}
-            )
-        if i % 10 == 0:
-            log.info("%s/%s questions", i, len(questions))
+        faits = []
+        for o in ordres_q:
+            try:
+                r = assistants[o].repondre(q.question, q.langue, resultats=resultats)
+            except PasEnCache:
+                manquants += 1
+                continue
+            except QuotaEpuise as e:
+                # plus d'appel aujourd'hui, mais les réponses déjà en cache plus
+                # loin dans le plan comptent encore : on passe en lecture seule
+                quota_atteint = str(e)
+                llm.hors_ligne = True
+                manquants += 1
+                continue
+            nouveaux += not r.depuis_cache
+            faits.append((o, r))
+        if len(faits) == len(ordres_q):  # question complète seulement
+            for o, r in faits:
+                lignes.append(ligne(q, o, r))
+                reponses.append(
+                    {"qid": q.qid, "ordre": o, **asdict(r) | {"resultats": None}}
+                )
 
+    n_completes = len({x["qid"] for x in lignes})
+    print(
+        f"\nAvancement : {n_appels - manquants}/{n_appels} appels "
+        f"({nouveaux} nouveaux), {n_completes}/{len(plan)} questions complètes."
+    )
+    if quota_atteint:
+        print(f"Arrêt : {quota_atteint}.")
+    if manquants:
+        print(
+            f"Reste {manquants} appels, soit ~{-(-manquants // 20)} jour(s) à 20/jour."
+        )
+    if not lignes:
+        return
     df = pd.DataFrame(lignes)
     agregats = agreger(df)
-    comparaison = comparer_ordres(df) if set(ORDRES) <= set(ordres) else None
+    complet = manquants == 0
+    print("\n" + ("Résultats" if complet else "Résultats PROVISOIRES (partiels)"))
     print(agregats.to_string(index=False))
-    if comparaison is not None:
-        print("\nExtrémités − décroissant (apparié) :")
+    comparaison = None
+    if set(ORDRES) <= set(ordres) and df.repondable.any():
+        comparaison = comparer_ordres(df[df.repondable])
+        print("\nExtrémités − décroissant (apparié, répondables) :")
         print(comparaison.to_string(index=False))
+    if not complet or args.etat:
+        return
     sortie = Path("data/generation")
     sortie.mkdir(parents=True, exist_ok=True)
     with (sortie / f"reponses-{args.split}.jsonl").open("w", encoding="utf-8") as f:
@@ -208,8 +284,10 @@ def main() -> None:
                 "reflexion": llm.niveau_reflexion,
                 "k_sources": K_SOURCES,
                 "ordres": args.ordres,
+                "ordre_defaut": args.ordre_defaut,
                 "split": args.split,
-                "n_questions": len(questions),
+                "n_questions": len(plan),
+                "n_appels": n_appels,
                 "n_par_langue": args.n_par_langue,
             },
             df,

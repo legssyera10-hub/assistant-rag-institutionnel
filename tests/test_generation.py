@@ -69,3 +69,47 @@ def test_detecter_langue():
     assert detecter_langue("ما هي مدة حضانة الصغير؟") == "ar"
     assert detecter_langue("Quel est l'âge du mariage ?") == "fr"
     assert detecter_langue("Article 20 من القانون رقم 25 لسنة 1929") == "ar"
+
+
+def _q(qid, repondable, langue):
+    from src.eval.jeu import QuestionEval
+
+    return QuestionEval(qid, "?", langue, "manuelle", "t", repondable)
+
+
+def test_plan_tourniquet_et_ordres():
+    from src.eval.generation import planifier
+
+    qs = [_q(f"r{i}", True, "fr") for i in range(3)]
+    qs += [_q(f"a{i}", True, "ar") for i in range(3)]
+    qs += [_q(f"n{i}", False, "fr") for i in range(2)]
+    ordres = ["decroissant", "extremites"]
+    plan = planifier(qs, ordres, "extremites")
+    assert len(plan) == 8
+    # les quatre premières places : un de chaque groupe présent, dans l'ordre fixé
+    assert [(q.repondable, q.langue) for q, _ in plan[:3]] == [
+        (True, "fr"),
+        (True, "ar"),
+        (False, "fr"),
+    ]
+    for q, o in plan:
+        assert o == (ordres if q.repondable else ["extremites"])
+    assert [q.qid for q, _ in plan] == [
+        q.qid for q, _ in planifier(qs[::-1], ordres, "extremites")
+    ]
+
+
+def test_hors_ligne_n_appelle_jamais_l_api(tmp_path, monkeypatch):
+    import pytest
+
+    from src.generation.llm import ClientLLM, PasEnCache
+
+    monkeypatch.setenv("GEMINI_API_KEY", "factice")
+    llm = ClientLLM(cache_dir=tmp_path, hors_ligne=True)
+
+    def interdit(*a, **k):
+        raise AssertionError("appel à l'API en mode hors ligne")
+
+    monkeypatch.setattr(llm, "_appeler", interdit)
+    with pytest.raises(PasEnCache):
+        llm.generer("question jamais posée")

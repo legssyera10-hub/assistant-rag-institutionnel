@@ -375,3 +375,82 @@ sources aux extrémités : pour [1, 2, 3, 4, 5] elle donne [5, 3, 4, 2, 1] (la
 moins pertinente en tête, exécution vérifiée). Remplacée
 par `r[0::2] + r[1::2][::-1]` → [1, 3, 5, 4, 2] (1re en tête, 2e en dernier),
 vérifiée par un test.
+
+**D-48 — Évaluation de la génération étalée sur Gemini, 20 appels par jour.** Choix
+de l'utilisateur (2026-12-18), parmi : second fournisseur gratuit, évaluation étalée,
+modèle local. Conséquences :
+- Plan réduit de 168 à **124 appels** : les 40 répondables (20 FR, 20 AR) dans les
+  deux ordres, car la comparaison des ordres porte sur elles ; les 44 non
+  répondables dans l'ordre par défaut (extrémités) seulement, car on y mesure
+  l'abstention, pas l'ordre.
+- Appels faits en tourniquet entre quatre groupes (répondables FR / AR, non
+  répondables FR / AR) : si le quota coupe, ce qui est fait reste équilibré.
+- Chaque lancement fait les appels manquants jusqu'au quota puis s'arrête proprement ;
+  `--etat` donne l'avancement et des résultats provisoires sans aucun appel. Les
+  résultats ne vont dans MLflow qu'une fois tout fait.
+- Une question ne compte que si tous ses appels sont faits (comparaison appariée).
+- Les 8 réponses « décroissant » déjà obtenues sur des non répondables ne servent
+  plus ; 7 réponses restent utiles. Reste 117 appels, ~6 jours.
+- Les jours 7 et 8 devront tenir dans le même budget : calibration d'abord sur les
+  signaux de recherche (sans LLM), juge du jour 8 sur un autre modèle Gemini, qui a
+  son propre quota.
+
+## Abstention et calibration (jour 7)
+
+**D-49 — Cible : « réponse possible ».** Sans le LLM, l'événement mesurable est : la
+question est répondable ET un article de référence figure parmi les 5 sources
+données au LLM (D-46). Sinon, s'abstenir est la bonne décision (réponse absente du
+corpus, ou recherche qui ne l'a pas trouvée). Signaux : score du cross-encodeur du
+1er document, marge sur le 2e, moyenne des trois premiers (D-44). Part de « réponse
+possible » : AR 0,92 à 0,94 ; FR 0,45 environ.
+
+**D-50 — Calibrateur « multi » (logistique sur les trois signaux + la langue).**
+Choisi sur dev, en validation croisée à 5 plis, par le score de Brier, critère fixé
+avant de voir les résultats. Brier mesure à la fois la calibration et le pouvoir de
+séparer les cas. Sur test :
+
+| Calibrateur | ECE [IC 95 %] | Brier | AUROC | AURC |
+|---|---|---|---|---|
+| brut (sigmoïde du score) | 0,118 [0,098 ; 0,149] | 0,180 | 0,827 | 0,156 |
+| Platt | 0,033 | 0,160 | 0,827 | 0,156 |
+| isotone | **0,025** | 0,160 | 0,824 | 0,166 |
+| **multi** | 0,043 [0,034 ; 0,074] | **0,138** | **0,875** | **0,127** |
+
+L'isotone a la meilleure ECE, mais « multi » classe nettement mieux les questions
+(AUROC, AURC), ce qui compte pour choisir un seuil. Par langue (test) : FR AUROC
+0,751, AR 0,906. L'ECE du plan excluait les probabilités nulles (`p > lo`) ;
+corrigé et testé.
+
+**D-51 — Risque cible 10 %, provisoire.** Le seuil se choisit d'après le coût d'une
+erreur ; c'est une décision de l'utilisateur. 10 % est une valeur par défaut, en
+attendant le signal du LLM et la décision sur le français (voir D-52).
+
+**D-52 — Seuils par langue + plafond de non répondables répondues (10 %).** Trois
+stratégies comparées, seuils toujours appris sur dev seulement :
+- un seuil global (le plan) : à 10 % de risque cible, le risque réel sur test est de
+  9,0 % en moyenne, mais de **26,5 % en français** (2,6 % en arabe). L'arabe, plus
+  facile, masque le français.
+- un seuil par langue : en arabe, dev n'a que 10 non répondables sur 335, donc tout
+  répondre tient déjà le risque cible. Le seuil descend et le système répond aux
+  **13 non répondables arabes du test**. Le score brut les sépare pourtant très bien
+  (AUROC non répondables vs répondables trouvées : AR 0,976, FR 0,844) ; c'est la
+  rareté des négatifs qui piège le choix du seuil.
+- **retenue** : un seuil par langue, avec en plus au plus 10 % des non répondables
+  de la langue (sur dev) recevant une réponse. Sur test, à 10 % de risque cible :
+  **0/43 non répondables répondues** ; arabe : couverture 74,9 %, risque 2,1 % ;
+  français : couverture 3,6 %, risque 26,3 %.
+
+Réserves :
+1. Le choix de stratégie a été fait **après avoir vu les résultats sur test** (les
+   seuils restent appris sur dev seulement). Ces chiffres de test sont donc
+   légèrement optimistes ; une confirmation sur des questions nouvelles serait
+   nécessaire.
+2. En arabe, la contrainte repose sur 10 non répondables de dev : le seuil est
+   grossier.
+3. **En français, la confiance de la recherche ne permet pas de tenir 10 %** : le
+   système s'abstient presque toujours, et même ses rares réponses ont un risque
+   d'environ 25 %. Il ne faut pas lire ce risque comme le taux d'erreur final : il
+   compte comme erreur toute recherche qui a manqué l'article, alors que le LLM peut
+   encore s'abstenir dans ce cas (INFORMATION_ABSENTE). Le signal du LLM sera
+   combiné quand l'évaluation D-48 sera complète. La vraie cause est en amont :
+   recall@20 FR 0,44 (D-44).

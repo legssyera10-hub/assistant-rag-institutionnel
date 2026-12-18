@@ -250,3 +250,32 @@ Seules les colonnes AR sont à lire pour cette expérience.
   nouvel emplacement ; aucun chemin absolu dans le code.
 - Leçon : aucun commit n'existait encore (« push à la fin »). Un commit local, et
   une copie hors de cette machine, auraient rendu l'incident sans conséquence.
+
+## 2026-12-18 — Génération : évaluation par lots quotidiens (D-48)
+
+- Choix : rester sur Gemini, 20 appels par jour. Le client a un mode hors ligne
+  (`PasEnCache`) ; l'évaluation planifie 124 appels en tourniquet, s'arrête au quota
+  et reprend au lancement suivant grâce au cache.
+- État : 7/124 appels utiles (7 non répondables FR, toutes correctement abstenues).
+  Reste ~6 jours.
+
+## Jour 7 — 2026-12-18 — Abstention et calibration (partie recherche)
+
+- `src/abstention/` : signaux (scores du cross-encodeur), cible « réponse
+  possible », quatre calibrateurs, ECE, Brier, AUROC, courbe risque-couverture,
+  seuils. `src/eval/abstention.py` : choix sur dev, mesures sur test, figures
+  (`data/abstention/fiabilite.png`, `risque_couverture.png`), run MLflow dans
+  l'expérience « abstention ».
+- Calibration : ECE 0,118 → 0,043 sur test (« multi », D-50).
+- Deux pièges trouvés, que le seuil unique du plan cachait (D-52) : l'arabe masque
+  le français (26 % de risque réel en français pour 10 % annoncés), et la rareté
+  des non répondables arabes fait descendre un seuil par langue jusqu'à tout
+  répondre. Corrigé par un plafond explicite de non répondables répondues.
+- Résultat : 0/43 non répondables répondues sur test ; l'arabe répond à 75 % des
+  questions avec 2 % d'erreur ; le français s'abstient presque toujours.
+- Reste pour finir le jour 7 : combiner le signal du LLM (après D-48) et fixer le
+  risque acceptable en français.
+- Lot Gemini du 2026-12-18 : 18 nouvelles réponses avant le quota. Bug corrigé :
+  après le quota, le script sautait aussi les réponses déjà en cache plus loin dans
+  le plan ; il passe désormais en lecture seule du cache. Avancement : 25/124
+  appels, 18/84 questions complètes, reste ~5 jours.

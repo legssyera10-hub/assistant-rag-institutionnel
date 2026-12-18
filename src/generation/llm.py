@@ -36,6 +36,10 @@ CODES_A_RETENTER = {429, 500, 502, 503, 504}
 ATTENTE_MAX_S = 120.0  # au-delà, c'est un quota journalier : inutile d'attendre
 
 
+class PasEnCache(LookupError):
+    """Mode hors ligne : la réponse n'est pas en cache et aucun appel n'est permis."""
+
+
 class QuotaEpuise(RuntimeError):
     """Quota journalier atteint : le run s'arrête ; les réponses déjà obtenues
     sont en cache et la relance reprendra où il s'était arrêté."""
@@ -66,7 +70,10 @@ class ClientLLM:
         intervalle_min_s: float = 4.0,
         niveau_reflexion: str = NIVEAU_REFLEXION,
         max_tentatives: int = 6,
+        hors_ligne: bool = False,
     ):
+        """`hors_ligne=True` : relit le cache sans jamais appeler l'API (état d'une
+        évaluation étalée sur plusieurs jours, sans consommer de quota)."""
         from dotenv import load_dotenv
         from google import genai
 
@@ -80,6 +87,7 @@ class ClientLLM:
         self.cache_dir = cache_dir
         self.intervalle_min_s = intervalle_min_s
         self.max_tentatives = max_tentatives
+        self.hors_ligne = hors_ligne
         self._dernier_appel = 0.0
 
     def _attendre_creneau(self) -> None:
@@ -147,9 +155,26 @@ class ClientLLM:
         que l'API le permet (Gemini n'est pas parfaitement déterministe même à 0 ; le
         cache fige la première réponse obtenue)."""
         if self.cache_dir is None:
+            if self.hors_ligne:
+                raise PasEnCache("cache désactivé")
             return SortieLLM(
                 **self._appeler(prompt, temperature, max_tokens), depuis_cache=False
             )
+        namespace, payload = self._cle(prompt, temperature, max_tokens)
+        deja = cache_path(self.cache_dir, namespace, payload).exists()
+        if not deja and self.hors_ligne:
+            raise PasEnCache(prompt[:80])
+        v = cached(
+            namespace,
+            payload,
+            lambda: self._appeler(prompt, temperature, max_tokens),
+            root=self.cache_dir,
+        )
+        if deja:
+            v = {**v, "latence_s": 0.0}
+        return SortieLLM(**v, depuis_cache=deja)
+
+    def _cle(self, prompt: str, temperature: float, max_tokens: int) -> tuple[str, str]:
         namespace = f"llm/{self.modele}"
         payload = json.dumps(
             {
@@ -161,13 +186,4 @@ class ClientLLM:
             ensure_ascii=False,
             sort_keys=True,
         )
-        deja = cache_path(self.cache_dir, namespace, payload).exists()
-        v = cached(
-            namespace,
-            payload,
-            lambda: self._appeler(prompt, temperature, max_tokens),
-            root=self.cache_dir,
-        )
-        if deja:
-            v = {**v, "latence_s": 0.0}
-        return SortieLLM(**v, depuis_cache=deja)
+        return namespace, payload
