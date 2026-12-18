@@ -333,3 +333,13 @@ Seules les colonnes AR sont à lire pour cette expérience.
 - Reste pour finir le jour 8 : juger à la main les affirmations de 40 réponses
   (guide, section 9) une fois les lots finis, puis mesurer l'accord (accord brut,
   kappa, faux soutiens).
+
+## Jour 10 (début) — 2026-12-18 — README final
+
+- CI verte sur GitHub, y compris le téléchargement du modèle NLI.
+- README réécrit pour un lecteur extérieur : chiffres mesurés (FR et AR séparés),
+  schéma de la chaîne, diagramme de fiabilité et courbe risque-couverture
+  (`docs/figures/`), tableau morphologique, décisions et compromis, limites,
+  commandes vérifiées. Mesures dépendant des lots Gemini marquées « en cours ».
+- Reste pour la publication : compléter ces mesures, choisir une licence pour le
+  code, rendre le dépôt public.
