@@ -17,6 +17,23 @@ py -3.12 -m venv .venv
 .venv/Scripts/python -m pytest -q
 ```
 
+## Lancer l'assistant
+
+Prérequis : index construit (jours 2-3), clé `GEMINI_API_KEY` dans `.env`, et
+décideur d'abstention produit par `python -m src.eval.abstention` (jour 7).
+
+```bash
+.venv/Scripts/python -m uvicorn src.api.app:app --port 8000
+```
+
+- Interface : http://localhost:8000 (arabe : `?lang=ar`)
+- Démonstration sans appel au LLM : `?demo=repondu` ou `?demo=abstention`
+- Documentation de l'API : http://localhost:8000/docs
+
+L'API répond par une réponse sourcée (`statut: repondu`) ou par une abstention
+motivée qui montre les meilleurs passages trouvés. Chaque requête est enregistrée
+dans la table `ops.requetes` (latences, confiance, tokens).
+
 ## Documentation
 
 - [docs/decisions.md](docs/decisions.md) : décisions et compromis

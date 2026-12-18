@@ -454,3 +454,72 @@ Réserves :
    encore s'abstenir dans ce cas (INFORMATION_ABSENTE). Le signal du LLM sera
    combiné quand l'évaluation D-48 sera complète. La vraie cause est en amont :
    recall@20 FR 0,44 (D-44).
+
+## API, interface, observabilité (jour 9)
+
+**D-53 — Décideur d'abstention exporté en JSON.** `python -m src.eval.abstention`
+écrit `data/abstention/decideur.json` : moyennes et échelles de standardisation,
+coefficients de la régression logistique, seuils par langue, métadonnées (risque
+cible, stratégie, empreinte du jeu). Lisible, comparable d'une version à l'autre,
+et le charger n'exécute aucun code (contrairement à pickle / joblib). Vérifié : mêmes
+probabilités que scikit-learn (écart 2·10⁻¹⁶). Un seuil infini (« toujours
+s'abstenir ») est écrit `null`.
+
+**D-54 — Ordre des décisions dans l'API.**
+1. Recherche, puis confiance calibrée. Sous le seuil de la langue : abstention
+   **sans appel au LLM** (motif `confiance_insuffisante`), ce qui préserve le quota
+   gratuit.
+2. Au-dessus : génération. Le LLM répond INFORMATION_ABSENTE, même accompagné d'un
+   autre texte : abstention (`information_absente`).
+3. Réponse sans aucune citation, ou citant une source non fournie : abstention
+   (`citations_invalides`), et le texte n'est pas affiché. Une réponse juridique
+   sans source vérifiable ne doit pas être montrée.
+4. Quota Gemini atteint ou panne : abstention technique (`llm_indisponible`).
+Toute abstention renvoie les 5 meilleurs passages. Le champ `faithfulness` reste
+`null` jusqu'au jour 8.
+
+**D-55 — Interface : trois éléments.** Champ de question, réponse avec sources
+dépliables (citations numérotées [1], [2]… au lieu des doc_id), confiance en clair
+avec le seuil de la langue. L'arabe s'affiche de droite à gauche. Tout texte venant
+du LLM ou du corpus est échappé avant affichage HTML (testé). L'interface ne fait
+qu'appeler l'API. *Mise en œuvre Streamlit remplacée par D-57 ; les trois éléments
+et l'échappement restent.*
+
+**D-56 — Observabilité : table `ops.requetes`.** Une ligne par requête : question,
+langue, statut, motif, confiance, seuil, latences (recherche, LLM, total), appel au
+LLM ou non, réponse en cache ou non, tokens, modèle, sources, citations,
+faithfulness (jour 8). Pas de coût estimé : l'offre gratuite ne coûte rien, et les
+tokens permettront de le calculer pour une offre payante. Un échec d'écriture est
+journalisé sans faire échouer la réponse. Les questions sont stockées en clair dans
+la base locale.
+
+Réserve : l'API et l'évaluation D-48 partagent le même quota (20 appels par jour pour
+`gemini-3.5-flash`). Tant que l'évaluation n'est pas finie, une question posée dans
+l'interface prend un appel au lot du jour, ou reçoit `llm_indisponible` si le lot a
+déjà tout consommé.
+
+**D-57 — Interface web statique servie par FastAPI (remplace Streamlit).** Une page
+HTML/CSS/JavaScript sans framework ni étape de build (`src/web/`), servie par l'API
+elle-même : `/` et `/static`. Une seule commande à lancer, même origine que l'API
+(pas de CORS), aucune dépendance Python ou Node de plus. Le design suit la maquette
+fournie (thème sombre, titre en dégradé, exemples cliquables), avec trois écarts
+voulus :
+- pas de bouton « joindre un fichier » : le système ne lit que son propre corpus, un
+  bouton sans effet tromperait l'utilisateur ;
+- la promesse « confidentialité / en toute sécurité » est remplacée par un texte
+  exact : les questions sont enregistrées dans la base locale (D-56) et envoyées à
+  Gemini quand la confiance dépasse le seuil ;
+- les exemples de la maquette passent tous sous le seuil (confiance 0,57 à 0,74) et
+  donneraient une abstention ; ils sont remplacés par quatre questions mesurées au
+  dessus du seuil (0,91 à 0,96), deux en français, deux en arabe.
+Tout texte venant de l'API est inséré par `textContent`, jamais par `innerHTML`
+(testé). Bascule FR/AR avec mise en page de droite à gauche. Modes `?demo=repondu`
+et `?demo=abstention` pour montrer l'interface sans consommer de quota, signalés
+comme démonstration à l'écran.
+Page d'accueil centrée et sans défilement sur ordinateur (hauteurs en `vh`) ; quand
+une réponse s'affiche, l'illustration et les exemples se replient et seule la zone de
+réponse défile. Le bandeau de slogan et la bande des trois garanties ont été retirés à
+la demande de l'utilisateur ; l'information sur les données reste dans « À propos ».
+Révision visuelle : l'illustration (balance et livres) est retirée, la page passe en
+une colonne centrée de style épuré (surfaces discrètes à bordure fine, zone de saisie
+avec bouton intégré, exemples en grille 2 x 2, logo neutre).

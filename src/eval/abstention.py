@@ -27,6 +27,7 @@ import pandas as pd
 from sklearn.model_selection import StratifiedKFold
 
 from src.abstention import calibration as cal
+from src.abstention.decision import Decideur
 from src.abstention.signaux import reponse_possible, signaux
 from src.eval.jeu import charger_jeu
 from src.eval.recherche import empreinte_jeu
@@ -319,6 +320,21 @@ def main() -> None:
 
     seuils_retenus = seuils_appris(dev, p_dev, RISQUE_RETENU, STRATEGIE)
     repond = decider(test, p_test[retenu], seuils_retenus)
+    if retenu == "multi":  # seul calibrateur exporté pour l'API (D-53)
+        Decideur.depuis_multi(
+            modeles["multi"],
+            seuils_retenus,
+            {
+                "calibrateur": "multi",
+                "risque_cible": RISQUE_RETENU,
+                "strategie": STRATEGIE,
+                "taux_non_rep": TAUX_NON_REP,
+                "k_sources": K_SOURCES,
+                "n_candidats_rerank": N_CANDIDATS_RERANK,
+                "empreinte_jeu": empreinte_jeu(charger_jeu()),
+            },
+        ).ecrire()
+        log.info("Décideur écrit dans data/abstention/decideur.json")
     s = seuils_retenus  # journalisé tel quel
     g = grille(test, repond)
     print(

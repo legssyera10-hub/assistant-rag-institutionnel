@@ -56,6 +56,8 @@ class Reponse:
     latence_recherche_s: float = 0.0
     latence_llm_s: float = 0.0
     depuis_cache: bool = False
+    tokens_entree: int | None = None
+    tokens_sortie: int | None = None
 
 
 class Assistant:
@@ -106,4 +108,6 @@ class Assistant:
             latence_recherche_s=round(t1 - t0, 3),
             latence_llm_s=sortie.latence_s,
             depuis_cache=sortie.depuis_cache,
+            tokens_entree=sortie.tokens_entree,
+            tokens_sortie=sortie.tokens_sortie,
         )

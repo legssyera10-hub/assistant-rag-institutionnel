@@ -279,3 +279,32 @@ Seules les colonnes AR sont à lire pour cette expérience.
   après le quota, le script sautait aussi les réponses déjà en cache plus loin dans
   le plan ; il passe désormais en lecture seule du cache. Avancement : 25/124
   appels, 18/84 questions complètes, reste ~5 jours.
+
+## Jour 9 — 2026-12-18 — API, interface, observabilité
+
+- `src/api/` : FastAPI (`/ask`, `/documents/{doc_id}`, `/sante`), contrat typé
+  (répondu / abstention), service qui décide avant d'appeler le LLM (D-54), journal
+  `ops.requetes` (D-56). Interface : d'abord Streamlit, puis remplacée par une page
+  web (D-57, voir plus bas).
+- Essais réels : question française sur l'âge du mariage → abstention sans appel au
+  LLM (confiance 64 % < seuil 89 %), avec les passages trouvés ; question arabe sur
+  la garde → au-dessus du seuil, quota du jour épuisé → abstention technique propre ;
+  question hors sujet (couscous) → confiance 8 %.
+- Problème trouvé : la première question non mise en cache prenait 20 s (chargement
+  paresseux du reranker). Les modèles sont maintenant chargés au démarrage : 4 s de
+  recherche pour une question nouvelle.
+- Interface vérifiée avec l'outil de test de Streamlit, contre l'API réelle
+  (abstention) et contre une API simulée (réponse, arabe de droite à gauche, texte
+  échappé). 100 tests passent.
+- Reste pour finir le jour 9 (critère du plan) : poser 20 vraies questions et lire
+  les réponses une par une. Cela demande du quota Gemini : à faire après les lots
+  d'évaluation, ou un jour où le lot ne passe pas.
+- Interface Streamlit remplacée par une page web moderne servie par l'API (D-57),
+  d'après la maquette fournie : `src/web/` (HTML, CSS, JS sans build). Vérifiée par
+  captures d'écran (bureau, mobile 390 px, arabe de droite à gauche, modes
+  démonstration). `streamlit` retiré des dépendances. 100 tests passent.
+- Page d'accueil centrée sans défilement (vérifiée en 1920x1000, 1536x730, 1366x640,
+  français et arabe) ; slogan et bande des garanties retirés.
+- Refonte visuelle demandée : illustration retirée, colonne centrée épurée, nouveau
+  logo, exemples en grille 2 x 2 ; vérifiée en français, arabe et modes démonstration.
+- Image de fond choisie par l'utilisateur (`src/web/fond.jpg`, convertie de PNG 1,5 Mo en JPEG 90 Ko), voile léger et cartes d'exemples opaques pour la lisibilité.
