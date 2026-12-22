@@ -15,8 +15,10 @@ plusieurs jours (D-48) : chaque lancement fait les appels manquants jusqu'au quo
 les réponses obtenues restent en cache, et les résultats ne sont enregistrés dans
 MLflow qu'une fois tout fait.
 
-Usage : python -m src.eval.generation            # lot du jour
-        python -m src.eval.generation --etat     # avancement, sans aucun appel
+Usage : python -m src.eval.generation              # lot du jour
+        python -m src.eval.generation --patienter  # idem, réessaie toutes les 30 min
+                                                   # tant que Gemini est surchargé
+        python -m src.eval.generation --etat       # avancement, sans aucun appel
 """
 
 from __future__ import annotations
@@ -27,7 +29,8 @@ import json
 import logging
 import random
 import tempfile
-from dataclasses import asdict
+import time
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -35,7 +38,7 @@ import pandas as pd
 
 from src.eval.comparer import diff_appariee
 from src.eval.jeu import QuestionEval, charger_jeu
-from src.generation.llm import ClientLLM, PasEnCache, QuotaEpuise
+from src.generation.llm import ClientLLM, LLMIndisponible, PasEnCache, QuotaEpuise
 from src.generation.prompt import ORDRES
 from src.generation.repondre import K_SOURCES, Assistant, charger_sources
 from src.retrieval.pipeline import Recherche
@@ -187,6 +190,49 @@ def planifier(
     return plan
 
 
+@dataclass
+class Passe:
+    """Bilan d'un parcours du plan."""
+
+    lignes: list = field(default_factory=list)
+    reponses: list = field(default_factory=list)
+    nouveaux: int = 0
+    manquants: int = 0
+    arret: str | None = None  # raison de l'arrêt des appels, None si aucun
+    quota: bool = False  # l'arrêt vient du quota journalier (inutile de réessayer)
+
+
+def parcourir(plan, recherche, assistants, llm) -> Passe:
+    """Parcourt le plan : relit le cache et appelle Gemini pour ce qui manque."""
+    p = Passe()
+    for q, ordres_q in plan:
+        resultats = recherche.classer(q.question, q.langue)
+        faits = []
+        for o in ordres_q:
+            try:
+                r = assistants[o].repondre(q.question, q.langue, resultats=resultats)
+            except PasEnCache:
+                p.manquants += 1
+                continue
+            except LLMIndisponible as e:
+                # quota atteint ou Gemini surchargé : plus d'appel pour ce parcours,
+                # mais les réponses déjà en cache plus loin dans le plan comptent
+                # encore : on passe en lecture seule
+                p.arret, p.quota = str(e), isinstance(e, QuotaEpuise)
+                llm.hors_ligne = True
+                p.manquants += 1
+                continue
+            p.nouveaux += not r.depuis_cache
+            faits.append((o, r))
+        if len(faits) == len(ordres_q):  # question complète seulement
+            for o, r in faits:
+                p.lignes.append(ligne(q, o, r))
+                p.reponses.append(
+                    {"qid": q.qid, "ordre": o, **asdict(r) | {"resultats": None}}
+                )
+    return p
+
+
 def main() -> None:
     import sys
 
@@ -201,6 +247,23 @@ def main() -> None:
         "--etat", action="store_true", help="avancement, sans aucun appel à l'API"
     )
     parser.add_argument("--sans-mlflow", action="store_true")
+    parser.add_argument(
+        "--patienter",
+        nargs="?",
+        type=float,
+        const=30.0,
+        default=None,
+        metavar="MIN",
+        help="si Gemini est surchargé, réessaie toutes les MIN minutes (30 par "
+        "défaut) jusqu'au quota du jour ou à la fin du plan",
+    )
+    parser.add_argument(
+        "--duree-max",
+        type=float,
+        default=12.0,
+        metavar="H",
+        help="avec --patienter : abandonne après H heures (12 par défaut)",
+    )
     args = parser.parse_args()
     ordres = args.ordres.split(",")
 
@@ -218,41 +281,36 @@ def main() -> None:
         for o in set(ordres) | {args.ordre_defaut}
     }
 
-    lignes, reponses = [], []
-    nouveaux = manquants = 0
-    quota_atteint = None
-    for q, ordres_q in plan:
-        resultats = recherche.classer(q.question, q.langue)
-        faits = []
-        for o in ordres_q:
-            try:
-                r = assistants[o].repondre(q.question, q.langue, resultats=resultats)
-            except PasEnCache:
-                manquants += 1
-                continue
-            except QuotaEpuise as e:
-                # plus d'appel aujourd'hui, mais les réponses déjà en cache plus
-                # loin dans le plan comptent encore : on passe en lecture seule
-                quota_atteint = str(e)
-                llm.hors_ligne = True
-                manquants += 1
-                continue
-            nouveaux += not r.depuis_cache
-            faits.append((o, r))
-        if len(faits) == len(ordres_q):  # question complète seulement
-            for o, r in faits:
-                lignes.append(ligne(q, o, r))
-                reponses.append(
-                    {"qid": q.qid, "ordre": o, **asdict(r) | {"resultats": None}}
-                )
+    debut = time.monotonic()
+    nouveaux = 0
+    while True:
+        p = parcourir(plan, recherche, assistants, llm)
+        nouveaux += p.nouveaux
+        attente_s = (args.patienter or 0) * 60
+        if (
+            args.etat
+            or not args.patienter
+            or not p.arret
+            or p.quota
+            or time.monotonic() - debut + attente_s > args.duree_max * 3600
+        ):
+            break
+        prochain = time.strftime("%H:%M", time.localtime(time.time() + attente_s))
+        print(
+            f"{p.arret}. {p.manquants} appels restants ; "
+            f"nouvel essai à {prochain} (Ctrl+C pour arrêter)."
+        )
+        time.sleep(attente_s)
+        llm.hors_ligne = False
+    lignes, reponses, manquants, arret = p.lignes, p.reponses, p.manquants, p.arret
 
     n_completes = len({x["qid"] for x in lignes})
     print(
         f"\nAvancement : {n_appels - manquants}/{n_appels} appels "
         f"({nouveaux} nouveaux), {n_completes}/{len(plan)} questions complètes."
     )
-    if quota_atteint:
-        print(f"Arrêt : {quota_atteint}.")
+    if arret:
+        print(f"Arrêt : {arret}.")
     if manquants:
         print(
             f"Reste {manquants} appels, soit ~{-(-manquants // 20)} jour(s) à 20/jour."

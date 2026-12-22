@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from src.abstention.decision import Decideur
 from src.api.service import Service
-from src.generation.llm import QuotaEpuise
+from src.generation.llm import QuotaEpuise, ServiceSurcharge
 from src.generation.prompt import Source as SourceDoc
 from src.generation.repondre import Reponse
 from src.retrieval.pipeline import Resultat
@@ -243,3 +243,9 @@ def test_interface_n_injecte_pas_de_html():
     lignes = [x for x in js.splitlines() if "innerHTML" in x]
     assert len(lignes) == 1 and "ICONES[nom]" in lignes[0]
     assert "insertAdjacentHTML" not in js and "outerHTML" not in js
+
+
+def test_gemini_surcharge_abstention_technique():
+    s, _ = service(3.0, FauxAssistant(erreur=ServiceSurcharge("503")))
+    r = s.demander("Question ?")
+    assert r.statut == "abstention" and r.motif == "llm_indisponible"

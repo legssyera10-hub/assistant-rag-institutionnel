@@ -40,9 +40,19 @@ class PasEnCache(LookupError):
     """Mode hors ligne : la réponse n'est pas en cache et aucun appel n'est permis."""
 
 
-class QuotaEpuise(RuntimeError):
-    """Quota journalier atteint : le run s'arrête ; les réponses déjà obtenues
-    sont en cache et la relance reprendra où il s'était arrêté."""
+class LLMIndisponible(RuntimeError):
+    """Gemini ne peut pas répondre pour l'instant : le run s'arrête proprement ;
+    les réponses déjà obtenues sont en cache et la relance reprend où il s'était
+    arrêté."""
+
+
+class QuotaEpuise(LLMIndisponible):
+    """Quota journalier atteint : relancer le lendemain."""
+
+
+class ServiceSurcharge(LLMIndisponible):
+    """Erreur serveur (503 « high demand »…) persistante malgré les nouveaux
+    essais : saturation passagère côté Google, relancer plus tard."""
 
 
 @dataclass(frozen=True)
@@ -112,7 +122,7 @@ class ClientLLM:
                     model=self.modele, contents=prompt, config=config
                 )
             except errors.APIError as e:
-                if e.code not in CODES_A_RETENTER or tentative == self.max_tentatives:
+                if e.code not in CODES_A_RETENTER:
                     raise
                 conseil = _delai_conseille(e)
                 if e.code == 429 and (
@@ -121,6 +131,11 @@ class ClientLLM:
                     raise QuotaEpuise(
                         f"Quota journalier de {self.modele} atteint "
                         f"(réouverture dans ~{(conseil or 0) / 3600:.1f} h)"
+                    ) from e
+                if tentative == self.max_tentatives:
+                    raise ServiceSurcharge(
+                        f"{self.modele} indisponible (erreur {e.code} après "
+                        f"{tentative} essais) : relancer plus tard"
                     ) from e
                 attente = conseil or min(60.0, 5.0 * 2 ** (tentative - 1))
                 log.warning(

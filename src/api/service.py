@@ -17,7 +17,7 @@ from collections.abc import Callable
 from src.abstention.decision import Decideur
 from src.abstention.signaux import signaux
 from src.api.schemas import Abstention, Latences, Repondu, Source
-from src.generation.llm import QuotaEpuise
+from src.generation.llm import LLMIndisponible
 from src.generation.prompt import Source as SourceDoc
 from src.generation.repondre import K_SOURCES, Assistant
 from src.retrieval.pipeline import Recherche, detecter_langue
@@ -152,8 +152,8 @@ class Service:
         trace["llm_appele"] = True
         try:
             rep = self.assistant.repondre(question, langue, resultats=resultats)
-        except QuotaEpuise:
-            log.warning("Quota Gemini atteint : abstention technique")
+        except LLMIndisponible as e:
+            log.warning("Gemini indisponible (%s) : abstention technique", e)
             return abstention("llm_indisponible")
         trace |= {
             "llm_depuis_cache": rep.depuis_cache,

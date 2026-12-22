@@ -113,3 +113,76 @@ def test_hors_ligne_n_appelle_jamais_l_api(tmp_path, monkeypatch):
     monkeypatch.setattr(llm, "_appeler", interdit)
     with pytest.raises(PasEnCache):
         llm.generer("question jamais posée")
+
+
+def _client_qui_echoue(monkeypatch, tmp_path, erreur):
+    """ClientLLM dont l'API renvoie toujours `erreur`, sans attente réelle."""
+    from src.generation import llm as module
+
+    monkeypatch.setenv("GEMINI_API_KEY", "factice")
+    monkeypatch.setattr(module.time, "sleep", lambda s: None)
+    client = module.ClientLLM(cache_dir=tmp_path, max_tentatives=3)
+    appels = []
+
+    class Modeles:
+        def generate_content(self, **k):
+            appels.append(1)
+            raise erreur
+
+    client._client = type("Faux", (), {"models": Modeles()})()
+    return client, appels
+
+
+def test_surcharge_persistante_arret_propre(tmp_path, monkeypatch):
+    import pytest
+    from google.genai import errors
+
+    from src.generation.llm import LLMIndisponible, ServiceSurcharge
+
+    e = errors.ServerError(503, {"error": {"code": 503, "status": "UNAVAILABLE"}})
+    client, appels = _client_qui_echoue(monkeypatch, tmp_path, e)
+    with pytest.raises(ServiceSurcharge) as exc:
+        client.generer("question")
+    assert isinstance(exc.value, LLMIndisponible)
+    assert len(appels) == 3  # tous les essais ont été faits avant d'abandonner
+    assert not list(tmp_path.rglob("*.json"))  # rien d'écrit dans le cache
+
+
+def test_erreur_client_non_retentee(tmp_path, monkeypatch):
+    import pytest
+    from google.genai import errors
+
+    e = errors.ClientError(400, {"error": {"code": 400, "status": "INVALID_ARGUMENT"}})
+    client, appels = _client_qui_echoue(monkeypatch, tmp_path, e)
+    with pytest.raises(errors.ClientError):
+        client.generer("question")
+    assert len(appels) == 1
+
+
+def test_parcourir_distingue_quota_et_surcharge():
+    """--patienter réessaie après une surcharge, jamais après le quota du jour."""
+    from types import SimpleNamespace
+
+    from src.eval.generation import parcourir
+    from src.generation.llm import QuotaEpuise, ServiceSurcharge
+
+    plan = [
+        (SimpleNamespace(qid=f"q{i}", question="?", langue="fr"), ["a", "b"])
+        for i in range(3)
+    ]
+    recherche = SimpleNamespace(classer=lambda q, langue: [])
+
+    for erreur, quota in [(ServiceSurcharge("503"), False), (QuotaEpuise("429"), True)]:
+
+        class Echec:
+            def __init__(self, e):
+                self.e = e
+
+            def repondre(self, *a, **k):
+                raise self.e
+
+        llm = SimpleNamespace(hors_ligne=False)
+        p = parcourir(plan, recherche, {"a": Echec(erreur), "b": Echec(erreur)}, llm)
+        assert p.quota is quota and p.arret
+        assert p.manquants == 6 and not p.lignes
+        assert llm.hors_ligne  # plus aucun appel pendant le reste du parcours
